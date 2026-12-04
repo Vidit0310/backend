@@ -11,11 +11,16 @@ app.use(express.json());
 app.use("/api", routes);
 
 app.use((err, req, res, next) => {
-  console.error(err);
+  console.error("Error:", err.message);
 
-  res.status(500).json({
+  const statusCode = err.statusCode || 500;
+
+  res.status(statusCode).json({
     success: false,
-    message: "Internal server error"
+    message:
+      statusCode === 500
+        ? "Internal server error"
+        : err.message
   });
 });
 
