@@ -18,7 +18,6 @@ module.exports = {
         unique: true
       },
 
-      // Relationship with Orders
       orderId: {
         type: Sequelize.INTEGER,
         allowNull: false,
@@ -30,7 +29,6 @@ module.exports = {
         onDelete: "RESTRICT"
       },
 
-      // Relationship with Shipment Providers
       shipmentProviderId: {
         type: Sequelize.INTEGER,
         allowNull: false,
@@ -112,7 +110,6 @@ module.exports = {
       }
     });
 
-    // Prevent duplicate tracking numbers for the same provider
     await queryInterface.addIndex(
       "shipments",
       ["shipmentProviderId", "trackingNumber"],
@@ -122,7 +119,6 @@ module.exports = {
       }
     );
 
-    // Improve order-based shipment searches
     await queryInterface.addIndex(
       "shipments",
       ["orderId"],
@@ -131,7 +127,6 @@ module.exports = {
       }
     );
 
-    // Improve status-based filtering
     await queryInterface.addIndex(
       "shipments",
       ["status"],
