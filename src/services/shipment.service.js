@@ -119,6 +119,105 @@ const createShipment = async (shipmentData) => {
   });
 };
 
+
+
+
+const getAllShipments = async (filters) => {
+  const {
+    search,
+    status,
+    providerId,
+    page = 1,
+    limit = 10
+  } = filters;
+
+  const { Op } = require("sequelize");
+
+  const where = {};
+
+  // Filter by shipment status
+  if (status) {
+    where.status = status.toUpperCase();
+  }
+
+  // Filter by provider
+  if (providerId) {
+    where.shipmentProviderId = providerId;
+  }
+
+  // Search by shipment reference or tracking number
+  if (search) {
+    where[Op.or] = [
+      {
+        shipmentReference: {
+          [Op.like]: `%${search}%`
+        }
+      },
+      {
+        trackingNumber: {
+          [Op.like]: `%${search}%`
+        }
+      }
+    ];
+  }
+
+  const currentPage = Math.max(1, Number(page));
+  const pageSize = Math.min(100, Math.max(1, Number(limit)));
+  const offset = (currentPage - 1) * pageSize;
+
+  const { count, rows } = await Shipment.findAndCountAll({
+    where,
+    include: [
+      {
+        model: Order,
+        as: "order",
+        attributes: ["id", "orderNumber", "customerName"]
+      },
+      {
+        model: ShipmentProvider,
+        as: "provider",
+        attributes: ["id", "name", "code"]
+      }
+    ],
+    order: [["createdAt", "DESC"]],
+    limit: pageSize,
+    offset
+  });
+
+  return {
+    shipments: rows,
+    pagination: {
+      totalRecords: count,
+      currentPage,
+      pageSize,
+      totalPages: Math.ceil(count / pageSize)
+    }
+  };
+};
+
+
+const getShipmentById = async (id) => {
+  const shipment = await Shipment.findByPk(id, {
+    include: [
+      {
+        model: Order,
+        as: "order"
+      },
+      {
+        model: ShipmentProvider,
+        as: "provider"
+      },
+      {
+        model: TrackingEvent,
+        as: "trackingEvents",
+        separate: true,
+        order: [["eventTime", "ASC"]]
+      }
+    ]
+  });
+
+  return shipment;
+};
 module.exports = {
-  createShipment
+  createShipment, getAllShipments, getShipmentById
 };

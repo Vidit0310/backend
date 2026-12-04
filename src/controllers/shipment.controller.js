@@ -1,4 +1,5 @@
 const shipmentService = require("../services/shipment.service");
+const trackingService = require("../services/tracking.service");
 
 const createShipment = async (req, res, next) => {
   try {
@@ -58,6 +59,64 @@ const createShipment = async (req, res, next) => {
   }
 };
 
+
+const getAllShipments = async (req, res, next) => {
+  try {
+    const result = await shipmentService.getAllShipments(req.query);
+
+    return res.status(200).json({
+      success: true,
+      data: result.shipments,
+      pagination: result.pagination
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+const getShipmentById = async (req, res, next) => {
+  try {
+    const shipment = await shipmentService.getShipmentById(
+      req.params.id
+    );
+
+    if (!shipment) {
+      return res.status(404).json({
+        success: false,
+        message: "Shipment not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: shipment
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+
+const refreshTracking = async (req, res, next) => {
+  try {
+    const result = await trackingService.refreshTracking(req.params.id);
+
+    return res.status(200).json({
+      success: true,
+      message: result.message || "Tracking refreshed successfully",
+      data: result.shipment || result
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+
 module.exports = {
-  createShipment
+  createShipment, getAllShipments, getShipmentById, refreshTracking
 };
