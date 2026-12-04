@@ -4,35 +4,51 @@ const {
   sequelize
 } = require("../models");
 
-const { fetchTrackingUpdates } = require("../providers/mockTrackingProvider");
+const {
+  fetchTrackingUpdates
+} = require("../providers/mockTrackingProvider");
+
+// Define valid shipment status transitions
+const allowedTransitions = {
+  BOOKED: ["DISPATCHED"],
+  DISPATCHED: ["IN_TRANSIT"],
+  IN_TRANSIT: ["OUT_FOR_DELIVERY"],
+  OUT_FOR_DELIVERY: ["DELIVERED", "DELIVERY_FAILED"],
+  DELIVERY_FAILED: ["RETURNED"],
+  DELIVERED: [],
+  RETURNED: []
+};
 
 const refreshTracking = async (shipmentId) => {
 
-  // 1. Find shipment
-  const shipment = await Shipment.findByPk(shipmentId);
-
-  if (!shipment) {
-    const error = new Error("Shipment not found");
-    error.statusCode = 404;
-    throw error;
-  }
-
-  // 2. Fetch updates from provider
-  const updates = await fetchTrackingUpdates(shipment);
-
-  if (updates.length === 0) {
-    return {
-      message: "No new tracking updates available",
-      shipment
-    };
-  }
-
-  // 3. Save updates using transaction
   return await sequelize.transaction(async (transaction) => {
 
+    // 1. Find and lock the shipment row
+    const shipment = await Shipment.findByPk(shipmentId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+
+    if (!shipment) {
+      const error = new Error("Shipment not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    // 2. Fetch updates from provider
+    const updates = await fetchTrackingUpdates(shipment);
+
+    if (updates.length === 0) {
+      return {
+        message: "No new tracking updates available",
+        shipment
+      };
+    }
+
+    // 3. Process each tracking update
     for (const update of updates) {
 
-      // Check whether event already exists
+      // Check for duplicate event
       const existingEvent = await TrackingEvent.findOne({
         where: {
           shipmentId: shipment.id,
@@ -45,7 +61,31 @@ const refreshTracking = async (shipmentId) => {
         continue;
       }
 
-      // Save new tracking event
+      // Get the latest saved tracking event
+      const latestEvent = await TrackingEvent.findOne({
+        where: {
+          shipmentId: shipment.id
+        },
+        order: [["eventTime", "DESC"], ["id", "DESC"]],
+        transaction
+      });
+
+      // Reject older or equal-time events
+      if (
+        latestEvent &&
+        new Date(update.eventTime) <= new Date(latestEvent.eventTime)
+      ) {
+        continue;
+      }
+
+      // Check whether the status transition is valid
+      const validNextStatuses = allowedTransitions[shipment.status] || [];
+
+      if (!validNextStatuses.includes(update.status)) {
+        continue;
+      }
+
+      // Save the tracking event
       await TrackingEvent.create({
         shipmentId: shipment.id,
         externalEventId: update.externalEventId,
@@ -61,7 +101,8 @@ const refreshTracking = async (shipmentId) => {
       await shipment.save({ transaction });
     }
 
-    return await Shipment.findByPk(shipment.id, {
+    // 4. Return updated shipment with tracking history
+    const updatedShipment = await Shipment.findByPk(shipment.id, {
       include: [
         {
           model: TrackingEvent,
@@ -73,8 +114,12 @@ const refreshTracking = async (shipmentId) => {
       transaction
     });
 
-  });
+    return {
+      message: "Tracking refresh completed",
+      shipment: updatedShipment
+    };
 
+  });
 };
 
 module.exports = { refreshTracking };
