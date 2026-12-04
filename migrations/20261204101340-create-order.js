@@ -41,7 +41,7 @@ module.exports = {
       status: {
         type: Sequelize.STRING,
         allowNull: false,
-        defaultValue: "PENDING"
+        defaultValue: "PENDING" 
       },
 
       createdAt: {
