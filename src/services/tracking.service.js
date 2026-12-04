@@ -45,6 +45,8 @@ const refreshTracking = async (shipmentId, outcome = "SUCCESS") => {
       };
     }
 
+    let appliedCount = 0;
+
     // 3. Process each tracking update
     for (const update of updates) {
 
@@ -99,6 +101,7 @@ const refreshTracking = async (shipmentId, outcome = "SUCCESS") => {
       shipment.status = update.status;
 
       await shipment.save({ transaction });
+      appliedCount += 1;
     }
 
     // 4. Return updated shipment with tracking history
@@ -115,7 +118,10 @@ const refreshTracking = async (shipmentId, outcome = "SUCCESS") => {
     });
 
     return {
-      message: "Tracking refresh completed",
+      message:
+        appliedCount > 0
+          ? "Tracking refresh completed"
+          : "No new tracking updates available",
       shipment: updatedShipment
     };
 

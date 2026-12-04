@@ -161,8 +161,8 @@ const getAllShipments = async (filters) => {
     ];
   }
 
-  const currentPage = Math.max(1, Number(page));
-  const pageSize = Math.min(100, Math.max(1, Number(limit)));
+  const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 10));
   const offset = (currentPage - 1) * pageSize;
 
   const { count, rows } = await Shipment.findAndCountAll({
