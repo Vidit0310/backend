@@ -102,7 +102,19 @@ const getShipmentById = async (req, res, next) => {
 
 const refreshTracking = async (req, res, next) => {
   try {
-    const result = await trackingService.refreshTracking(req.params.id);
+    const outcome = req.body?.outcome || "SUCCESS";
+
+    if (!["SUCCESS", "FAILED"].includes(outcome)) {
+      return res.status(400).json({
+        success: false,
+        message: "Outcome must be SUCCESS or FAILED"
+      });
+    }
+
+    const result = await trackingService.refreshTracking(
+      req.params.id,
+      outcome
+    );
 
     return res.status(200).json({
       success: true,

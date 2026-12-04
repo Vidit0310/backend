@@ -19,7 +19,7 @@ const allowedTransitions = {
   RETURNED: []
 };
 
-const refreshTracking = async (shipmentId) => {
+const refreshTracking = async (shipmentId, outcome = "SUCCESS") => {
 
   return await sequelize.transaction(async (transaction) => {
 
@@ -36,7 +36,7 @@ const refreshTracking = async (shipmentId) => {
     }
 
     // 2. Fetch updates from provider
-    const updates = await fetchTrackingUpdates(shipment);
+    const updates = await fetchTrackingUpdates(shipment, outcome);
 
     if (updates.length === 0) {
       return {
@@ -48,7 +48,7 @@ const refreshTracking = async (shipmentId) => {
     // 3. Process each tracking update
     for (const update of updates) {
 
-      // Check for duplicate event
+      // Check whether the event already exists
       const existingEvent = await TrackingEvent.findOne({
         where: {
           shipmentId: shipment.id,
@@ -78,14 +78,14 @@ const refreshTracking = async (shipmentId) => {
         continue;
       }
 
-      // Check whether the status transition is valid
+      // Validate status transition
       const validNextStatuses = allowedTransitions[shipment.status] || [];
 
       if (!validNextStatuses.includes(update.status)) {
         continue;
       }
 
-      // Save the tracking event
+      // Save tracking event
       await TrackingEvent.create({
         shipmentId: shipment.id,
         externalEventId: update.externalEventId,
@@ -95,7 +95,7 @@ const refreshTracking = async (shipmentId) => {
         eventTime: update.eventTime
       }, { transaction });
 
-      // Update current shipment status
+      // Update shipment status
       shipment.status = update.status;
 
       await shipment.save({ transaction });
